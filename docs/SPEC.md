@@ -132,7 +132,10 @@
 
 **AI стек:**
 - Основная логика: Python + набор детерминированных алгоритмов (fast, надёжно)
-- LLM слой (Claude API): интерпретация контекста, объяснение решений, адаптация под ситуацию
+- LLM слой (Hydra AI → `claude-sonnet-4.6`): интерпретация контекста, объяснение решений, адаптация под ситуацию
+  - Провайдер: `https://api.hydraai.ru/v1` (OpenAI-совместимый API)
+  - Модель: `claude-sonnet-4.6` (120k контекст, баланс скорости и качества)
+  - Ключ: `HYDRA_API_KEY` из `.env`
 - Агент работает в цикле каждые 30 секунд по каждой паре
 
 ---
@@ -398,7 +401,9 @@ trading:
 
   agent:
     cycle_interval_seconds: 30
-    model: claude-sonnet-4-6
+    provider: hydra                          # hydra | anthropic
+    hydra_base_url: https://api.hydraai.ru/v1
+    model: claude-sonnet-4.6                 # самый свежий Sonnet на Hydra
 ```
 
 ---
