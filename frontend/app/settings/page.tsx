@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { endpoints, apiPost } from "@/lib/api";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -77,10 +78,25 @@ export default function SettingsPage() {
   const [spreadAlert, setSpreadAlert] = useState(0.15);
   const [agentCycle, setAgentCycle] = useState(30);
   const [saved, setSaved] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stopResult, setStopResult] = useState<string | null>(null);
 
   const handleSave = () => {
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const handleEmergencyStop = async () => {
+    if (!confirm("Закрыть ВСЕ позиции и остановить агента?")) return;
+    setStopping(true);
+    try {
+      const r = await apiPost<any>(endpoints.emergencyStop);
+      setStopResult(`Закрыто позиций: ${r.closed_positions}`);
+    } catch (e: any) {
+      setStopResult(`Ошибка: ${e.message}`);
+    } finally {
+      setStopping(false);
+    }
   };
 
   return (
@@ -135,13 +151,20 @@ export default function SettingsPage() {
             <span style={{ fontSize: 11, color: "#555", lineHeight: 1.6 }}>
               Закрыть все открытые позиции на всех биржах и остановить агента.
             </span>
-            <button style={{
-              padding: "10px 0", borderRadius: 6, background: "transparent",
-              border: "1px solid #FF3B5C", color: "#FF3B5C",
-              fontSize: 12, fontWeight: 600, cursor: "pointer", letterSpacing: 0.5,
-            }}>
-              ⛔ ЗАКРЫТЬ ВСЁ И ОСТАНОВИТЬ
+            <button
+              onClick={handleEmergencyStop}
+              disabled={stopping}
+              style={{
+                padding: "10px 0", borderRadius: 6, background: "transparent",
+                border: "1px solid #FF3B5C", color: stopping ? "#555" : "#FF3B5C",
+                fontSize: 12, fontWeight: 600, cursor: stopping ? "not-allowed" : "pointer", letterSpacing: 0.5,
+              }}
+            >
+              {stopping ? "Останавливаем..." : "⛔ ЗАКРЫТЬ ВСЁ И ОСТАНОВИТЬ"}
             </button>
+            {stopResult && (
+              <span style={{ fontSize: 11, color: "#555" }}>{stopResult}</span>
+            )}
           </div>
         </div>
       </div>
