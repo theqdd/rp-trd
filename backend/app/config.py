@@ -32,6 +32,8 @@ class Settings(BaseSettings):
 
     # Trading config
     trading_pairs: list[str] = ["ETHUSDT", "TONUSDT"]
+    # MEXC futures использует нижнее подчёркивание: ETH_USDT
+    mexc_symbol_map: dict[str, str] = {"ETHUSDT": "ETH_USDT", "TONUSDT": "TON_USDT"}
     max_position_usdt: float = 80.0
     max_position_pct: float = 0.25
     max_daily_loss_pct: float = 0.05

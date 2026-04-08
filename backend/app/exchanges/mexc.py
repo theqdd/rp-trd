@@ -14,6 +14,11 @@ log = logging.getLogger(__name__)
 
 MEXC_BASE = "https://contract.mexc.com"
 
+
+def _mexc_sym(symbol: str) -> str:
+    """ETHUSDT → ETH_USDT (MEXC futures format)."""
+    return settings.mexc_symbol_map.get(symbol, symbol)
+
 INTERVAL_MAP = {
     "1m": "Min1", "5m": "Min5", "15m": "Min15",
     "1h": "Hour1", "4h": "Hour4", "1d": "Day1"
@@ -78,7 +83,7 @@ class MexcExchange(BaseExchange):
 
     async def get_candles(self, symbol: str, interval: str = "5m", limit: int = 200) -> list[Candle]:
         iv = INTERVAL_MAP.get(interval, "Min5")
-        data = await self._get("/api/v1/contract/kline/" + symbol, {
+        data = await self._get("/api/v1/contract/kline/" + _mexc_sym(symbol), {
             "interval": iv, "limit": limit
         })
         candles = []
@@ -100,7 +105,7 @@ class MexcExchange(BaseExchange):
         return candles
 
     async def get_ticker(self, symbol: str) -> Ticker:
-        data = await self._get(f"/api/v1/contract/ticker", {"symbol": symbol})
+        data = await self._get(f"/api/v1/contract/ticker", {"symbol": _mexc_sym(symbol)})
         return Ticker(
             exchange="mexc",
             symbol=symbol,

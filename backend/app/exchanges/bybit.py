@@ -26,6 +26,8 @@ class BybitExchange(BaseExchange):
 
     def __init__(self):
         self._base = BYBIT_TEST if settings.bybit_testnet else BYBIT_MAIN
+        # Public market data всегда с mainnet (testnet не имеет всех пар и истории)
+        self._public_base = BYBIT_MAIN
         self._key = settings.bybit_api_key
         self._secret = settings.bybit_api_secret
         self._client: Optional[httpx.AsyncClient] = None
@@ -39,6 +41,16 @@ class BybitExchange(BaseExchange):
                 headers={"Content-Type": "application/json"},
             )
         return self._client
+
+    @property
+    def public_client(self) -> httpx.AsyncClient:
+        """Отдельный клиент для публичных запросов (mainnet, без аутентификации)."""
+        if not hasattr(self, "_pub_client") or self._pub_client.is_closed:  # type: ignore
+            self._pub_client = httpx.AsyncClient(
+                base_url=self._public_base,
+                timeout=10.0,
+            )
+        return self._pub_client
 
     def _sign(self, params: str, ts: str) -> str:
         payload = ts + self._key + "5000" + params
@@ -79,10 +91,14 @@ class BybitExchange(BaseExchange):
 
     async def get_candles(self, symbol: str, interval: str = "5m", limit: int = 200) -> list[Candle]:
         iv = INTERVAL_MAP.get(interval, "5")
-        result = await self._get("/v5/market/kline", {
-            "category": "linear", "symbol": symbol,
-            "interval": iv, "limit": limit
-        })
+        qs = f"category=linear&symbol={symbol}&interval={iv}&limit={limit}"
+        # Всегда mainnet для публичных данных
+        r = await self.public_client.get(f"/v5/market/kline?{qs}")
+        r.raise_for_status()
+        data = r.json()
+        if data.get("retCode", 0) != 0:
+            raise RuntimeError(f"Bybit candles error: {data.get('retMsg')}")
+        result = data["result"]
         candles = []
         for row in reversed(result["list"]):
             candles.append(Candle(
@@ -96,7 +112,11 @@ class BybitExchange(BaseExchange):
         return candles
 
     async def get_ticker(self, symbol: str) -> Ticker:
-        result = await self._get("/v5/market/tickers", {"category": "linear", "symbol": symbol})
+        qs = f"category=linear&symbol={symbol}"
+        r = await self.public_client.get(f"/v5/market/tickers?{qs}")
+        r.raise_for_status()
+        data = r.json()
+        result = data["result"]
         t = result["list"][0]
         return Ticker(
             exchange="bybit",

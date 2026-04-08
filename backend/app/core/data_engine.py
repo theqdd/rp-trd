@@ -174,10 +174,16 @@ class DataEngine:
 
     # ── Background loops ──────────────────────────────────────────────────────
 
+    # Какие биржи собирать для каждого символа
+    SYMBOL_EXCHANGES = {
+        "ETHUSDT": ["bybit", "mexc"],
+        "TONUSDT": ["bybit"],          # MEXC не торгует TON futures
+    }
+
     async def _ticker_loop(self):
         while self._running:
             for symbol in settings.trading_pairs:
-                for ex in ["bybit", "mexc"]:
+                for ex in self.SYMBOL_EXCHANGES.get(symbol, ["bybit"]):
                     ticker = await self.fetch_ticker(ex, symbol)
                     if ticker:
                         await self._broadcast({
@@ -193,10 +199,10 @@ class DataEngine:
     async def _candle_loop(self):
         while self._running:
             for symbol in settings.trading_pairs:
-                for ex in ["bybit", "mexc"]:
+                for ex in self.SYMBOL_EXCHANGES.get(symbol, ["bybit"]):
                     for interval in CANDLE_INTERVALS:
                         await self.fetch_candles(ex, symbol, interval)
-                        await asyncio.sleep(0.2)  # rate limit
+                        await asyncio.sleep(0.2)
             await asyncio.sleep(CANDLE_INTERVAL_S)
 
     async def start(self):
@@ -205,7 +211,7 @@ class DataEngine:
 
         # Начальная загрузка
         for symbol in settings.trading_pairs:
-            for ex in ["bybit", "mexc"]:
+            for ex in self.SYMBOL_EXCHANGES.get(symbol, ["bybit"]):
                 for interval in ["5m", "1m"]:
                     await self.fetch_candles(ex, symbol, interval)
 
